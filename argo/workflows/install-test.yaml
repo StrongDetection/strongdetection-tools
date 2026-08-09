@@ -1,0 +1,108 @@
+# Install + smoke test of strongdetection-tools on the cluster base images.
+#
+# The test files come from a ConfigMap built straight from tests/ so the yaml
+# never drifts from the repo:
+#
+#   kubectl create configmap sdt-tests -n argo \
+#     --from-file=tests/test_smoke.py --dry-run=client -o yaml | kubectl apply -f -
+#
+# Then:  argo submit -n argo argo/workflows/install-test.yaml --watch
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: sdt-install-test-
+  namespace: argo
+spec:
+  entrypoint: matrix
+  arguments:
+    parameters:
+      - name: version
+        value: "v0.2.0"
+
+  volumes:
+    - name: tests
+      configMap:
+        name: sdt-tests
+
+  templates:
+    - name: matrix
+      steps:
+        - - name: case
+            template: install-and-test
+            arguments:
+              parameters:
+                - name: image
+                  value: "{{item.image}}"
+                - name: spec
+                  value: "{{item.spec}}"
+            withItems:
+              # the notebook install path, on the ML base image
+              - image: "janszypulski/teglie-ml-base:latest"
+                spec: "strongdetection-tools[db] @ git+https://github.com/js-phd-cft/astro-tools.git@v0.2.0"
+              # core install, no extras, no git in the image - proves the light install
+              - image: "python:3.11-slim"
+                spec: "strongdetection-tools @ https://github.com/js-phd-cft/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
+              # everything, on a plain interpreter
+              - image: "python:3.11-slim"
+                spec: "strongdetection-tools[all] @ git+https://github.com/js-phd-cft/astro-tools.git@v0.2.0"
+              # everything, on the ML base image (checks it does not fight the CUDA/uv venv)
+              - image: "janszypulski/teglie-ml-base:latest"
+                spec: "strongdetection-tools[all] @ https://github.com/js-phd-cft/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
+
+    - name: install-and-test
+      inputs:
+        parameters:
+          - name: image
+          - name: spec
+      container:
+        image: "{{inputs.parameters.image}}"
+        imagePullPolicy: IfNotPresent
+        command: ["bash", "-c"]
+        args:
+          - |
+            set -euo pipefail
+            SPEC='{{inputs.parameters.spec}}'
+            echo "== image  : {{inputs.parameters.image}}"
+            echo "== spec   : $SPEC"
+            python -V
+
+            # git+ installs need git; the base images ship without it
+            case "$SPEC" in
+              *git+*)
+                if ! command -v git >/dev/null; then
+                  apt-get update -qq && apt-get install -y -qq git
+                fi
+                ;;
+            esac
+
+            # teglie-ml-base is a uv venv with no pip inside it, so prefer uv
+            if command -v uv >/dev/null; then
+              uv pip install --python "$(command -v python)" "$SPEC" pytest
+            else
+              pip install --no-cache-dir --quiet "$SPEC" pytest
+            fi
+
+            python - <<'PY'
+            import strongdetection_tools as sd
+            print("version:", sd.__version__)
+            assert sd.__version__ != "0.0.0.dev0"
+            print("callables:", callable(sd.make_cutout), callable(sd.get_logger))
+            PY
+
+            cp /tests/*.py /work/
+            cd /work && pytest -q
+        volumeMounts:
+          - name: tests
+            mountPath: /tests
+          - name: work
+            mountPath: /work
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1"
+          limits:
+            memory: "3Gi"
+            cpu: "2"
+      volumes:
+        - name: work
+          emptyDir: {}

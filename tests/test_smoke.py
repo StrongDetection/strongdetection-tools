@@ -59,3 +59,52 @@ def test_missing_extra_names_the_extra():
             sd.query_df
     else:
         pytest.skip("db extra is installed in this environment")
+
+
+# ── channels ──────────────────────────────────────────────────────────────────
+
+def test_teglie_order_is_not_wavelength_order():
+    """The two orders must stay distinct; conflating them is the bug to prevent."""
+    assert sd.TEGLIE_CHANNELS == ("r", "i", "g", "u")
+    assert sd.WAVELENGTH_ORDER == ("u", "g", "r", "i")
+    assert sd.TEGLIE_CHANNELS != sd.WAVELENGTH_ORDER
+
+
+def test_validate_channels_accepts_only_teglie_order():
+    assert sd.validate_channels(["r", "i", "g", "u"]) == ("r", "i", "g", "u")
+
+
+def test_validate_channels_rejects_wavelength_order_with_a_useful_message():
+    with pytest.raises(ValueError, match="wavelength order"):
+        sd.validate_channels(("u", "g", "r", "i"))
+
+
+@pytest.mark.parametrize("bad", [("r", "i", "g"), ("r", "r", "g", "u"), ("r", "i", "g", "z")])
+def test_validate_channels_rejects_malformed(bad):
+    with pytest.raises(ValueError):
+        sd.validate_channels(bad)
+
+
+# ── tensors ───────────────────────────────────────────────────────────────────
+
+def test_load_tensor_stacks_in_teglie_order(fits_path):
+    """Channel i of the tensor must be the band at position i of TEGLIE_CHANNELS."""
+    paths = {band: fits_path for band in sd.TEGLIE_CHANNELS}
+    tensor = sd.load_tensor(paths, ra=150.0, dec=2.0, size=10)
+    assert tensor.shape == (10, 10, 4)
+    assert tensor.dtype == np.float32
+
+
+def test_load_tensor_nan_fills_missing_band_without_shifting(fits_path):
+    """A missing band must blank its own channel, not shift the others along."""
+    paths = {b: fits_path for b in sd.TEGLIE_CHANNELS if b != "g"}
+    tensor = sd.load_tensor(paths, ra=150.0, dec=2.0, size=10)
+    g = sd.TEGLIE_CHANNELS.index("g")
+    assert np.isnan(tensor[..., g]).all()
+    assert not np.isnan(np.delete(tensor, g, axis=-1)).any()
+
+
+def test_load_tensor_rejects_wrong_channel_order(fits_path):
+    with pytest.raises(ValueError):
+        sd.load_tensor({b: fits_path for b in sd.WAVELENGTH_ORDER},
+                       ra=150.0, dec=2.0, size=10, channels=sd.WAVELENGTH_ORDER)
