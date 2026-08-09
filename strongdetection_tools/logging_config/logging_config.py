@@ -1,7 +1,6 @@
 # logging_config.py - rozszerzona wersja
 import sys
 import logging
-from logging_loki import LokiHandler
 import os
 
 def get_logger(name: str, level: str = "INFO", loki_url: str = None):
@@ -20,8 +19,15 @@ def get_logger(name: str, level: str = "INFO", loki_url: str = None):
         ))
         logger.addHandler(handler)
         
-        # Loki (opcjonalnie)
+        # Loki (opcjonalnie, wymaga extry 'loki')
         if loki_url:
+            try:
+                from logging_loki import LokiHandler
+            except ImportError as exc:
+                raise ImportError(
+                    "loki_url requires the 'loki' extra: "
+                    "pip install 'strongdetection-tools[loki]'"
+                ) from exc
             loki = LokiHandler(
                 url=f"{loki_url}/loki/api/v1/push",
                 tags={"app": "teglie-pipelines", "component": name.split('.')[-1]},

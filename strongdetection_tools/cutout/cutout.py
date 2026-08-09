@@ -70,7 +70,8 @@ def check_coord_inside_fits(fits_path, ra, dec, extension=0):
     bool : True if coordinates are inside file, False otherwise
     """
     try:
-        make_cutout(fits_path, ra, dec, size=1, mode='strict', extension=extension)
+        data, wcs = get_fits_and_wcs(fits_path, extension=extension)
+        make_cutout(data, wcs, ra, dec, size=1, mode='strict')
         return True
     except FileNotFoundError:
         raise FileNotFoundError(f"FITS file not found: {fits_path}")

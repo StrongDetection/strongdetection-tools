@@ -1,0 +1,21 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # the core job is the important one: it proves `pip install strongdetection-tools`
+        # works with no extras, no DB_* env, no matplotlib and no logging_loki
+        install: [".", ".[all]"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv
+      - run: uv pip install "${{ matrix.install }}" pytest
+      - run: uv run pytest tests -q

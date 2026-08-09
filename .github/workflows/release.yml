@@ -1,0 +1,70 @@
+name: release
+
+# On a v* tag: build the wheel + sdist and publish them into a PEP 503 "simple"
+# index hosted on the gh-pages branch. That index is what makes
+#   pip install "strongdetection-tools==0.2.0"
+# work from a Jupyter kernel or an Argo pod with no credentials.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches project version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          proj=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          test "$tag" = "$proj" || { echo "tag $tag != pyproject version $proj"; exit 1; }
+
+      - uses: astral-sh/setup-uv@v5
+
+      - run: uv build
+
+      - name: Publish to gh-pages simple index
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch gh-pages \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages \
+            || { git init pages && git -C pages checkout -b gh-pages; }
+
+          pkg_dir=pages/simple/strongdetection-tools
+          mkdir -p "$pkg_dir"
+          cp dist/* "$pkg_dir/"
+
+          {
+            echo '<!DOCTYPE html><html><body>'
+            for f in $(ls "$pkg_dir" | grep -Ev '^index\.html$' | sort); do
+              echo "<a href=\"$f\">$f</a><br/>"
+            done
+            echo '</body></html>'
+          } > "$pkg_dir/index.html"
+
+          {
+            echo '<!DOCTYPE html><html><body>'
+            echo '<a href="strongdetection-tools/">strongdetection-tools</a><br/>'
+            echo '</body></html>'
+          } > pages/simple/index.html
+
+          touch pages/.nojekyll
+          cd pages
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "publish ${GITHUB_REF_NAME:-manual}" || { echo "nothing to publish"; exit 0; }
+          git push origin gh-pages
+
+      - name: Attach artifacts to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

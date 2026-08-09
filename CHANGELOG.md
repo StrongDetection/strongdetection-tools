@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.2.0
+
+Breaking:
+- Renamed: distribution `astro-tools` → `strongdetection-tools`, import
+  `astro_tools` → `strongdetection_tools`. No compatibility shim; consumers
+  must update their imports.
+- `astro_tools.logging` → `strongdetection_tools.logging_config` (the old name
+  shadowed the stdlib `logging` module).
+- Dependencies split into extras (`s3`, `db`, `viz`, `loki`, `all`). The core
+  install is astropy + numpy only; previously every consumer got boto3,
+  sqlalchemy, pandas, matplotlib, pika, python-dotenv and python-logging-loki.
+- `db_utils.engine` (module-level) replaced by `db_utils.get_engine()`. The
+  engine is now built on first use instead of at import time, and raises a clear
+  error when `DB_*` is unset instead of silently building
+  `postgresql://None:None@None:5432/None`.
+
+Fixed:
+- `check_coord_inside_fits` called `make_cutout` with the wrong arguments and so
+  returned `False` for every coordinate.
+- `FileBackend` used `os.getenv` without importing `os`, so `FileBackend()`
+  raised `NameError`.
+- `.env.example` documented `S3_ENDPOINT_URL` / `FILE_STORAGE_PATH` while the
+  code read `AWS_ENDPOINT_URL` / `STORAGE_PATH`.
+- Dropped unused dependencies `pika` and `python-dotenv`.
+- Loosened library pins (`numpy==1.24` → `>=1.24,<3`, `pandas==2.0.3` → `>=2.0`)
+  so this package can coexist with torch ≥2.3 in one environment.
+
+Added:
+- `__version__` read from installed metadata — cannot drift from the git tag.
+- Tagged releases published to a PEP 503 index on GitHub Pages, so an exact
+  version can be installed from a notebook or a pod (`==0.2.0`).
+- Smoke tests, run in CI against both the core install and `[all]`.
+- LICENSE (MIT).
+
+## 0.1.0
+
+Initial version, installed via `git+ssh` at `rev = "main"` — untagged.

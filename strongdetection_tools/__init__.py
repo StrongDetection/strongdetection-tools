@@ -1,0 +1,53 @@
+"""Astronomy utilities for the strong lensing detection pipeline.
+
+Imports are lazy (PEP 562): the core install pulls only astropy + numpy, and each
+optional subpackage is imported on first attribute access. A missing extra raises
+an ImportError naming the extra to install rather than a bare ModuleNotFoundError.
+"""
+from importlib import import_module
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
+
+try:
+    __version__ = _pkg_version("strongdetection-tools")
+except PackageNotFoundError:  # running from a source tree without an install
+    __version__ = "0.0.0.dev0"
+
+# public name -> (submodule, extra required to import it)
+_EXPORTS = {
+    "get_fits_and_wcs": ("cutout", None),
+    "make_cutout": ("cutout", None),
+    "check_coord_inside_fits": ("cutout", None),
+    "S3Backend": ("storage", "s3"),
+    "FileBackend": ("storage", None),
+    "query": ("db_utils", "db"),
+    "query_df": ("db_utils", "db"),
+    "query_scalar": ("db_utils", "db"),
+    "get_connection": ("db_utils", "db"),
+    "plot_cutout": ("plotting", "viz"),
+    "get_logger": ("logging_config", None),
+}
+
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    try:
+        module_name, extra = _EXPORTS[name]
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    try:
+        module = import_module(f"{__name__}.{module_name}")
+    except ImportError as exc:
+        if extra is None:
+            raise
+        raise ImportError(
+            f"{name} requires the '{extra}' extra: "
+            f"pip install 'strongdetection-tools[{extra}]'"
+        ) from exc
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_EXPORTS))
