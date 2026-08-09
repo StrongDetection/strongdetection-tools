@@ -108,3 +108,67 @@ def test_load_tensor_rejects_wrong_channel_order(fits_path):
     with pytest.raises(ValueError):
         sd.load_tensor({b: fits_path for b in sd.WAVELENGTH_ORDER},
                        ra=150.0, dec=2.0, size=10, channels=sd.WAVELENGTH_ORDER)
+
+
+# ── parquet ───────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def meta_parquet(tmp_path):
+    """Written with DuckDB rather than pandas, so the test needs no pyarrow."""
+    duckdb = pytest.importorskip("duckdb")
+
+    path = tmp_path / "metadata.parquet"
+    duckdb.connect().execute(
+        f"""COPY (
+              SELECT * FROM (VALUES
+                ('a', 'teglie_grade1', 1, 0.42),
+                ('b', 'teglie_grade1', 1, 0.31),
+                ('c', 'teglie_grade2', 1, 0.17)
+              ) AS t(kids_id, series, label, zphot)
+            ) TO '{path}' (FORMAT PARQUET)"""
+    )
+    return str(path)
+
+
+def test_query_parquet_df_registers_keyword_tables(meta_parquet):
+    df = sd.query_parquet_df(
+        "SELECT series, count(*) AS n FROM meta GROUP BY series ORDER BY series",
+        meta=meta_parquet,
+    )
+    assert list(df["series"]) == ["teglie_grade1", "teglie_grade2"]
+    assert list(df["n"]) == [2, 1]
+
+
+def test_query_parquet_takes_bound_params(meta_parquet):
+    rows = sd.query_parquet(
+        "SELECT kids_id FROM meta WHERE zphot > ? ORDER BY kids_id",
+        [0.2], meta=meta_parquet,
+    )
+    assert rows == [("a",), ("b",)]
+
+
+def test_describe_parquet_lists_columns(meta_parquet):
+    assert "zphot" in set(sd.describe_parquet(meta_parquet)["column_name"])
+
+
+def test_db_utils_work_on_sqlalchemy_2x():
+    """The db extra no longer pins <2.0, so the helpers must run on 2.x."""
+    import sqlalchemy
+    from sqlalchemy import create_engine
+
+    import strongdetection_tools.db_utils.db_utils as du
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as con:
+        con.exec_driver_sql("CREATE TABLE t (tile TEXT, fwhm REAL)")
+        con.exec_driver_sql("INSERT INTO t VALUES ('KIDS_0.0_-28.2', 0.7)")
+
+    original = du.get_engine
+    du.get_engine = lambda: engine
+    try:
+        assert du.query("SELECT * FROM t WHERE tile = :t", {"t": "KIDS_0.0_-28.2"})
+        assert len(du.query_df("SELECT * FROM t")) == 1
+        assert du.query_scalar("SELECT fwhm FROM t") == 0.7
+    finally:
+        du.get_engine = original
+    assert int(sqlalchemy.__version__.split(".")[0]) >= 1

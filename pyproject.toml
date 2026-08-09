@@ -1,6 +1,6 @@
 [project]
 name = "strongdetection-tools"
-version = "0.3.0"
+version = "0.4.0"
 description = "Astronomy utilities for the strong lensing detection pipeline"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,16 +12,20 @@ dependencies = [
 
 [project.optional-dependencies]
 s3 = ["boto3>=1.34"]
-# sqlalchemy pinned <2.0 since 4375a8b; revisit once query_df/text() are verified on SA 2.x
-db = ["sqlalchemy>=1.4,<2.0", "pandas>=2.0"]
+# Pin <2.0 zdjęty: query/query_df/query_scalar używają text() i pd.read_sql,
+# sprawdzone na SQLAlchemy 2.0.51 (test_db_utils_work_on_sqlalchemy_2x).
+db = ["sqlalchemy>=1.4", "pandas>=2.0"]
 viz = ["matplotlib>=3.7"]
 loki = ["python-logging-loki>=0.3.1"]
+# SQL nad plikami Parquet (lokalnie i po s3://), bez serwera.
+parquet = ["duckdb>=1.0", "pandas>=2.0"]
 all = [
     "boto3>=1.34",
-    "sqlalchemy>=1.4,<2.0",
+    "sqlalchemy>=1.4",
     "pandas>=2.0",
     "matplotlib>=3.7",
     "python-logging-loki>=0.3.1",
+    "duckdb>=1.0",
 ]
 
 [project.urls]
