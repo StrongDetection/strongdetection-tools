@@ -33,9 +33,13 @@ jobs:
       - name: Publish to gh-pages simple index
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch gh-pages \
-            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages \
-            || { git init pages && git -C pages checkout -b gh-pages; }
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          # gh-pages may not exist yet on the first release
+          git clone --depth 1 --branch gh-pages "$remote" pages || {
+            git init pages
+            git -C pages checkout -b gh-pages
+            git -C pages remote add origin "$remote"
+          }
 
           pkg_dir=pages/simple/strongdetection-tools
           mkdir -p "$pkg_dir"
