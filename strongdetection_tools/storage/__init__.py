@@ -1,9 +1,18 @@
 """Storage backends. S3Backend needs the 's3' extra; FileBackend is dependency-free."""
 from importlib import import_module
 
-__all__ = ["S3Backend", "FileBackend"]
+__all__ = ["S3Backend", "FileBackend", "s3_client", "split_uri",
+           "upload_file", "upload_dir", "download_file"]
 
-_MODULES = {"S3Backend": ("s3", "s3"), "FileBackend": ("file", None)}
+_MODULES = {
+    "S3Backend": ("s3", "s3"),
+    "FileBackend": ("file", None),
+    "s3_client": ("s3_uri", "s3"),
+    "split_uri": ("s3_uri", None),
+    "upload_file": ("s3_uri", "s3"),
+    "upload_dir": ("s3_uri", "s3"),
+    "download_file": ("s3_uri", "s3"),
+}
 
 
 def __getattr__(name):

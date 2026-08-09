@@ -215,3 +215,58 @@ def test_internal_import_error_is_not_reported_as_a_missing_extra(monkeypatch):
     monkeypatch.delitem(pkg.__dict__, "query_parquet_df", raising=False)
     with pytest.raises(ImportError, match="circular import"):
         pkg.__getattr__("query_parquet_df")
+
+
+# ── s3 URIs ───────────────────────────────────────────────────────────────────
+
+def test_split_uri():
+    assert sd.split_uri("s3://datasets/kids_lens_cutouts/v1") == (
+        "datasets", "kids_lens_cutouts/v1")
+    assert sd.split_uri("s3://bucket") == ("bucket", "")
+
+
+@pytest.mark.parametrize("bad", ["/datasets/v1", "http://x/y", "s3://"])
+def test_split_uri_rejects_non_s3(bad):
+    with pytest.raises(ValueError):
+        sd.split_uri(bad)
+
+
+def test_upload_dir_is_flat_and_keeps_filenames(tmp_path):
+    """Files land directly under the prefix; subdirectories are not walked."""
+    (tmp_path / "tensors.h5").write_bytes(b"x")
+    (tmp_path / "metadata.parquet").write_bytes(b"y")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "ignored.txt").write_bytes(b"z")
+
+    calls = []
+
+    class FakeClient:
+        def upload_file(self, local, bucket, key):
+            calls.append((bucket, key))
+
+    written = sd.upload_dir(tmp_path, "s3://datasets/kids_lens_cutouts/v1",
+                            client=FakeClient())
+    assert calls == [
+        ("datasets", "kids_lens_cutouts/v1/metadata.parquet"),
+        ("datasets", "kids_lens_cutouts/v1/tensors.h5"),
+    ]
+    assert written[0].startswith("s3://datasets/")
+
+
+def test_s3_client_uses_the_cluster_endpoint_env(monkeypatch):
+    """AWS_S3_ENDPOINT_URL is the cluster's spelling; boto3 ignores it by itself."""
+    import strongdetection_tools.storage.s3_uri as mod
+
+    monkeypatch.setenv("AWS_S3_ENDPOINT_URL", "https://s3.example.test")
+    monkeypatch.setenv("AWS_REGION_NAME", "WAW4-1")
+    captured = {}
+
+    class FakeBoto:
+        @staticmethod
+        def client(service, **kwargs):
+            captured.update(service=service, **kwargs)
+
+    monkeypatch.setitem(__import__("sys").modules, "boto3", FakeBoto)
+    mod.s3_client()
+    assert captured["endpoint_url"] == "https://s3.example.test"
+    assert captured["region_name"] == "WAW4-1"
