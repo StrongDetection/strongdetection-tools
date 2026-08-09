@@ -189,3 +189,29 @@ def test_vizier_strips_padded_char_columns():
     df = sd.vizier_table_df("J/A+A/688/A34/tablea1", columns="KiDSTile")
     tiles = df["KiDSTile"].dropna()
     assert len(tiles) and not any(t != t.strip() for t in tiles)
+
+
+def test_extra_hint_names_the_missing_module(monkeypatch):
+    """The hint must say what is actually missing, not just which extra."""
+    import strongdetection_tools as pkg
+
+    def boom(name):
+        raise ImportError("No module named 'duckdb'", name="duckdb")
+
+    monkeypatch.setattr(pkg, "import_module", boom)
+    monkeypatch.delitem(pkg.__dict__, "query_parquet_df", raising=False)
+    with pytest.raises(ImportError, match=r"missing 'duckdb'"):
+        pkg.__getattr__("query_parquet_df")
+
+
+def test_internal_import_error_is_not_reported_as_a_missing_extra(monkeypatch):
+    """A broken submodule must surface its own error, not 'install the extra'."""
+    import strongdetection_tools as pkg
+
+    def boom(name):
+        raise ImportError("circular import", name="strongdetection_tools.parquet")
+
+    monkeypatch.setattr(pkg, "import_module", boom)
+    monkeypatch.delitem(pkg.__dict__, "query_parquet_df", raising=False)
+    with pytest.raises(ImportError, match="circular import"):
+        pkg.__getattr__("query_parquet_df")

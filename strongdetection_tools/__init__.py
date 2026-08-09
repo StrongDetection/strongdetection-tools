@@ -52,10 +52,15 @@ def __getattr__(name):
     try:
         module = import_module(f"{__name__}.{module_name}")
     except ImportError as exc:
-        if extra is None:
+        missing = getattr(exc, "name", None) or ""
+        # Only blame the extra when a third-party module is genuinely absent.
+        # An ImportError raised from inside our own package means something else
+        # broke, and telling the caller to install an extra they already have
+        # sends them chasing the wrong thing.
+        if extra is None or missing.startswith(__name__):
             raise
         raise ImportError(
-            f"{name} requires the '{extra}' extra: "
+            f"{name} requires the '{extra}' extra (missing {missing!r}): "
             f"pip install 'strongdetection-tools[{extra}]'"
         ) from exc
     value = getattr(module, name)
