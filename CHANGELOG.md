@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 - 2026-12-06
+
+Added:
+- `kids_cutout_to_rgb`: RGB images (R=i, G=r, B=g) from KiDS cutouts in the TEGLIE
+  colour recipe (`lupton`, or `marshall` for fixed brightness). Core install only.
+- `get_logger(fmt=..., fields=...)` and `LOG_FORMAT`: `text` (default, unchanged),
+  `json`, `logfmt` or a custom format string.
+- `overlay_heatmap`: draw a model heatmap over an RGB cutout.
+- Short documentation: README, `docs/logging.md`, `docs/roadmap.md`.
+
 ## 0.2.0
 
 Breaking:

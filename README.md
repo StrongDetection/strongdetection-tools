@@ -1,20 +1,17 @@
 # strongdetection-tools
 
-Astronomy utilities for the strong lensing detection pipeline.
+Library of shared tools for the strong-lens detection pipelines and notebooks.
 Distribution `strongdetection-tools`, import `strongdetection_tools`.
 
-Previously `astro-tools` / `astro_tools` — renamed in 0.2.0 to avoid collision with
-the unrelated `astrotools` package on PyPI. There is no compatibility shim.
+It holds building blocks you import. Pipeline definitions (KFP, Argo) and model
+weights live elsewhere.
 
 ## Install
-
-Pinned versions are served from a PEP 503 index on GitHub Pages, so any Jupyter
-kernel or Kubernetes pod can install an exact version with no credentials:
 
 ```bash
 pip install --index-url https://js-phd-cft.github.io/strongdetection-tools/simple \
             --extra-index-url https://pypi.org/simple \
-            "strongdetection-tools==0.2.0"
+            "strongdetection-tools[db,viz]==0.7.0"
 ```
 
 With `uv`, in the consuming project's `pyproject.toml`:
@@ -25,44 +22,69 @@ name = "strongdetection"
 url = "https://js-phd-cft.github.io/strongdetection-tools/simple"
 ```
 
-## Extras
+## What is inside
 
-The core install is deliberately light — `astropy` and `numpy`, nothing else.
-Everything that pulls a heavy or environment-specific dependency is an extra.
+The core install is `astropy` + `numpy`. Everything heavier is an extra; a missing
+one raises an `ImportError` that names it.
 
-| extra | brings in | needed for |
+| area | functions | extra |
 |---|---|---|
-| *(core)* | astropy, numpy | `get_fits_and_wcs`, `make_cutout`, `check_coord_inside_fits`, `FileBackend`, `get_logger` |
-| `s3` | boto3 | `S3Backend` |
-| `db` | sqlalchemy, pandas | `query`, `query_df`, `query_scalar`, `get_connection` |
-| `viz` | matplotlib | `plot_cutout` |
-| `loki` | python-logging-loki | `get_logger(..., loki_url=...)` |
-| `all` | all of the above | |
+| cutouts | `get_fits_and_wcs` (LRU-cached), `make_cutout`, `check_coord_inside_fits` | core |
+| model tensors | `load_cutout`, `load_tensor`, `TEGLIE_CHANNELS`, `validate_channels` | core |
+| RGB previews | `kids_cutout_to_rgb` | core |
+| heatmap overlay | `overlay_heatmap` | core |
+| logging | `get_logger` ([formats](docs/logging.md)) | core, `loki` |
+| database | `query`, `query_df`, `query_scalar`, `get_connection` | `db` |
+| KiDS lookups | `tile_for_object`, `fits_paths` | `db` |
+| storage | `FileBackend`, `S3Backend`, `upload_file`, `upload_dir`, `download_file` | core / `s3` |
+| Parquet SQL | `query_parquet`, `query_parquet_df`, `describe_parquet` | `parquet` |
+| VizieR | `query_vizier_df`, `vizier_table_df`, `vizier_tables` | `vizier` |
+| plotting | `plot_cutout` | `viz` |
 
-Typical picks: notebook `[db,viz]`, worker `[s3,db,loki]`.
+`all` installs every extra. Typical picks: notebook `[db,viz]`, worker `[s3,db,loki]`.
 
-Imports are lazy, so accessing a name whose extra is missing raises an `ImportError`
-naming the extra rather than a bare `ModuleNotFoundError`.
-
-## Usage
+## Examples
 
 ```python
 import strongdetection_tools as sd
 
-data, wcs = sd.get_fits_and_wcs("/data/tile.fits")
+# one band, one object
+data, wcs = sd.get_fits_and_wcs("/data/tile_r.fits")
 cutout = sd.make_cutout(data, wcs, ra=150.0, dec=2.0, size=101)
+
+# model input: (101, 101, 4), bands r, i, g, u, raw flux
+tensor = sd.load_tensor({"r": r_fits, "i": i_fits, "g": g_fits, "u": u_fits}, 150.0, 2.0)
+
+# picture for visual inspection: (101, 101, 3) uint8, north up
+rgb = sd.kids_cutout_to_rgb(tensor)
+
+# database (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
+df = sd.query_df("SELECT * FROM kids_dr5_observations WHERE kids_tile = :t", {"t": tile})
+
+log = sd.get_logger(__name__, fmt="json", fields={"run_id": run_id})
 ```
 
-Environment variables: see `.env.example`. `db_utils` builds its engine on first
-query, not at import, so `DB_*` is only required when you actually query.
+`kids_cutout_to_rgb` takes raw coadd flux, not scaled model tensors. It draws
+i, r, g as red, green, blue; `method="lupton"` (default) normalises each image to
+its own brightest pixel, `method="marshall"` keeps brightness fixed. The colour
+recipe follows TEGLIE (Grespan et al. 2024).
+
+Environment variables: see `.env.example`. The database engine is built on the
+first query, so `DB_*` is needed only when you query.
+
+## Known limitations and plans
+
+See [docs/roadmap.md](docs/roadmap.md).
 
 ## Releasing
 
 Bump `version` in `pyproject.toml`, add a `CHANGELOG.md` entry, then:
 
 ```bash
-git tag v0.2.1 && git push origin v0.2.1
+git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-CI verifies the tag matches the project version, builds, and publishes to the index.
-`__version__` is read from installed metadata, so it can never drift from the tag.
+CI checks that the tag matches the project version, builds, and publishes to the index.
+`__version__` is read from installed metadata.
+
+Renamed from `astro-tools` / `astro_tools` in 0.2.0; there is no compatibility shim.

@@ -1,6 +1,6 @@
 [project]
 name = "strongdetection-tools"
-version = "0.6.0"
+version = "0.7.0"
 description = "Astronomy utilities for the strong lensing detection pipeline"
 readme = "README.md"
 requires-python = ">=3.11"
