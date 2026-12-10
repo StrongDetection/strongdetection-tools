@@ -9,7 +9,7 @@ weights live elsewhere.
 ## Install
 
 ```bash
-pip install --index-url https://js-phd-cft.github.io/strongdetection-tools/simple \
+pip install --index-url https://strongdetection.github.io/strongdetection-tools/simple \
             --extra-index-url https://pypi.org/simple \
             "strongdetection-tools[db,viz]==0.7.0"
 ```
@@ -19,7 +19,7 @@ With `uv`, in the consuming project's `pyproject.toml`:
 ```toml
 [[tool.uv.index]]
 name = "strongdetection"
-url = "https://js-phd-cft.github.io/strongdetection-tools/simple"
+url = "https://strongdetection.github.io/strongdetection-tools/simple"
 ```
 
 ## What is inside

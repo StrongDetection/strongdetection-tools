@@ -32,7 +32,7 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/js-phd-cft/strongdetection-tools"
+Homepage = "https://github.com/StrongDetection/strongdetection-tools"
 
 [build-system]
 requires = ["hatchling"]

@@ -38,16 +38,16 @@ spec:
             withItems:
               # the notebook install path, on the ML base image
               - image: "janszypulski/teglie-ml-base:latest"
-                spec: "strongdetection-tools[db] @ git+https://github.com/js-phd-cft/astro-tools.git@v0.2.0"
+                spec: "strongdetection-tools[db] @ git+https://github.com/StrongDetection/astro-tools.git@v0.2.0"
               # core install, no extras, no git in the image - proves the light install
               - image: "python:3.11-slim"
-                spec: "strongdetection-tools @ https://github.com/js-phd-cft/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
+                spec: "strongdetection-tools @ https://github.com/StrongDetection/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
               # everything, on a plain interpreter
               - image: "python:3.11-slim"
-                spec: "strongdetection-tools[all] @ git+https://github.com/js-phd-cft/astro-tools.git@v0.2.0"
+                spec: "strongdetection-tools[all] @ git+https://github.com/StrongDetection/astro-tools.git@v0.2.0"
               # everything, on the ML base image (checks it does not fight the CUDA/uv venv)
               - image: "janszypulski/teglie-ml-base:latest"
-                spec: "strongdetection-tools[all] @ https://github.com/js-phd-cft/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
+                spec: "strongdetection-tools[all] @ https://github.com/StrongDetection/strongdetection-tools/archive/refs/tags/v0.2.0.tar.gz"
 
     - name: install-and-test
       inputs:
