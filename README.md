@@ -52,7 +52,6 @@ one raises an `ImportError` that names it.
 | KiDS lookups | `tile_for_object`, `fits_paths` | `db` |
 | storage | `FileBackend`, `S3Backend`, `upload_file`, `upload_dir`, `download_file` | core / `s3` |
 | Parquet SQL | `query_parquet`, `query_parquet_df`, `describe_parquet` | `parquet` |
-| VizieR | `query_vizier_df`, `vizier_table_df`, `vizier_tables` | `vizier` |
 | plotting | `plot_cutout` | `viz` |
 
 `all` installs every extra. Typical picks: notebook `[db,viz]`, worker `[s3,db,loki]`.

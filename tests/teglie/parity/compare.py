@@ -206,7 +206,7 @@ print("\n===== UNIT TESTS =====", flush=True)
 env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"UV_CACHE_DIR": "/tmp/uv"}
 steps = [["uv", "venv", "-q", "--python", sys.executable, "/tmp/unit"],
          ["uv", "pip", "install", "-q", "--python", "/tmp/unit/bin/python", "/src[all]", "pytest"],
-         ["/tmp/unit/bin/python", "-m", "pytest", "-q", "-rs", "-m", "not network", "-p", "no:cacheprovider", "/src/tests"]]
+         ["/tmp/unit/bin/python", "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "/src/tests"]]
 unit = 0
 for step in steps:
     try:

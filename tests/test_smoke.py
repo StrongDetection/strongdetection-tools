@@ -217,25 +217,6 @@ def test_db_utils_work_on_sqlalchemy_2x():
     assert int(sqlalchemy.__version__.split(".")[0]) >= 1
 
 
-# ── vizier ────────────────────────────────────────────────────────────────────
-
-@pytest.mark.network
-def test_vizier_table_df_returns_the_whole_table():
-    """71 rows, not the 50 astroquery would silently stop at."""
-    pytest.importorskip("pyvo")  # only with the vizier extra
-    df = sd.vizier_table_df("J/A+A/688/A34/tablea1")
-    assert len(df) == 71
-
-
-@pytest.mark.network
-def test_vizier_strips_padded_char_columns():
-    """Tiles arrive as '  KIDS_0.0_-28.2'; unstripped they join to nothing."""
-    pytest.importorskip("pyvo")  # only with the vizier extra
-    df = sd.vizier_table_df("J/A+A/688/A34/tablea1", columns="KiDSTile")
-    tiles = df["KiDSTile"].dropna()
-    assert len(tiles) and not any(t != t.strip() for t in tiles)
-
-
 def test_extra_hint_names_the_missing_module(monkeypatch):
     """The hint must say what is actually missing, not just which extra."""
     import strongdetection_tools as pkg

@@ -19,6 +19,9 @@ Changed:
 - Module `strongdetection_tools.channels` moved to `strongdetection_tools.teglie.channels`.
   `sd.TEGLIE_CHANNELS` and `sd.validate_channels` work as before.
 
+Removed:
+- The `vizier` module and extra (`query_vizier_df`, `vizier_table_df`, `vizier_tables`).
+
 ## 0.7.0 - 2026-12-06
 
 Added:
