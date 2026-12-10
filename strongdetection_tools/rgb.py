@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .channels import TEGLIE_CHANNELS, VALID_BANDS
+from .teglie.channels import TEGLIE_CHANNELS, VALID_BANDS
 
 #: Bands shown as red, green, blue.
 RGB_BANDS: tuple[str, str, str] = ("i", "r", "g")

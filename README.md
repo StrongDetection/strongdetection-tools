@@ -8,19 +8,31 @@ weights live elsewhere.
 
 ## Install
 
+With [uv](https://docs.astral.sh/uv/), from the wheel attached to a
+[release](https://github.com/StrongDetection/strongdetection-tools/releases). No
+GitHub account or token is needed.
+
+In a project (adds it to `pyproject.toml` and `uv.lock`):
+
 ```bash
-pip install --index-url https://strongdetection.github.io/strongdetection-tools/simple \
-            --extra-index-url https://pypi.org/simple \
-            "strongdetection-tools[db,viz]==0.7.0"
+uv add "strongdetection-tools[db,viz] @ https://github.com/StrongDetection/strongdetection-tools/releases/download/v0.7.0/strongdetection_tools-0.7.0-py3-none-any.whl"
 ```
 
-With `uv`, in the consuming project's `pyproject.toml`:
+In an environment you already have, such as a notebook kernel:
 
-```toml
-[[tool.uv.index]]
-name = "strongdetection"
-url = "https://strongdetection.github.io/strongdetection-tools/simple"
+```bash
+uv pip install "strongdetection-tools[db,viz] @ https://github.com/StrongDetection/strongdetection-tools/releases/download/v0.7.0/strongdetection_tools-0.7.0-py3-none-any.whl"
 ```
+
+Unreleased code from `main`:
+
+```bash
+uv add "strongdetection-tools[db,viz] @ git+https://github.com/StrongDetection/strongdetection-tools@main"
+```
+
+Pick the extras in `[...]` from the table below, or leave them out for the core. To
+upgrade, run the same command with the new version (it occurs twice in the address).
+Python 3.11 or newer.
 
 ## What is inside
 
@@ -30,7 +42,9 @@ one raises an `ImportError` that names it.
 | area | functions | extra |
 |---|---|---|
 | cutouts | `get_fits_and_wcs` (LRU-cached), `make_cutout`, `check_coord_inside_fits` | core |
-| model tensors | `load_cutout`, `load_tensor`, `TEGLIE_CHANNELS`, `validate_channels` | core |
+| model tensors | `load_cutout`, `load_tensor`, `CutoutError`, `TEGLIE_CHANNELS`, `validate_channels` | core |
+| TEGLIE model normalisation | `teglie.normalize`, `teglie.to_teglie_order` | core |
+| TEGLIE training augmentation | `teglie.expand_variants`, `teglie.random_shift_flip`, `teglie.add_gaussian_noise`, `teglie.apply_transform` | core |
 | RGB previews | `kids_cutout_to_rgb` | core |
 | heatmap overlay | `overlay_heatmap` | core |
 | logging | `get_logger` ([formats](docs/logging.md)) | core, `loki` |
@@ -38,7 +52,6 @@ one raises an `ImportError` that names it.
 | KiDS lookups | `tile_for_object`, `fits_paths` | `db` |
 | storage | `FileBackend`, `S3Backend`, `upload_file`, `upload_dir`, `download_file` | core / `s3` |
 | Parquet SQL | `query_parquet`, `query_parquet_df`, `describe_parquet` | `parquet` |
-| VizieR | `query_vizier_df`, `vizier_table_df`, `vizier_tables` | `vizier` |
 | plotting | `plot_cutout` | `viz` |
 
 `all` installs every extra. Typical picks: notebook `[db,viz]`, worker `[s3,db,loki]`.
@@ -54,6 +67,25 @@ cutout = sd.make_cutout(data, wcs, ra=150.0, dec=2.0, size=101)
 
 # model input: (101, 101, 4), bands r, i, g, u, raw flux
 tensor = sd.load_tensor({"r": r_fits, "i": i_fits, "g": g_fits, "u": u_fits}, 150.0, 2.0)
+
+# too close to a tile edge, or a band is missing? CutoutError says why; skip the object
+try:
+    tensor = sd.load_tensor(paths, ra, dec)
+except sd.CutoutError as err:
+    log.warning("skipped: %s", err)
+
+# model normalisation (TEGLIE): clip to +-1e-9, scale to [-100, 100], NaN -> 0
+x = sd.teglie.normalize(tensor, nan=0)
+# bands in another order: say which, they come out as r, i, g, u
+x = sd.teglie.normalize(other, channels=("i", "r", "g", "u"), nan=0)
+
+# training set: split by lens first, then rotated / flipped / transposed copies (x8)
+x_aug, source, _ = sd.teglie.expand_variants(x_lenses, "RFT")
+y_aug = y_lenses[source]
+
+# each epoch: random shift and flips
+rng = np.random.default_rng(42)
+x_epoch = sd.teglie.random_shift_flip(x_aug, rng)
 
 # picture for visual inspection: (101, 101, 3) uint8, north up
 rgb = sd.kids_cutout_to_rgb(tensor)

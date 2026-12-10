@@ -95,19 +95,62 @@ def test_load_tensor_stacks_in_teglie_order(fits_path):
     assert tensor.dtype == np.float32
 
 
-def test_load_tensor_nan_fills_missing_band_without_shifting(fits_path):
-    """A missing band must blank its own channel, not shift the others along."""
-    paths = {b: fits_path for b in sd.TEGLIE_CHANNELS if b != "g"}
-    tensor = sd.load_tensor(paths, ra=150.0, dec=2.0, size=10)
-    g = sd.TEGLIE_CHANNELS.index("g")
-    assert np.isnan(tensor[..., g]).all()
-    assert not np.isnan(np.delete(tensor, g, axis=-1)).any()
+@pytest.mark.parametrize("absent,found", [("g", "r, i, u"), ("riu", "g"), ("rigu", "none")])
+def test_load_tensor_missing_band_raises_and_names_it(fits_path, absent, found):
+    paths = {b: fits_path for b in sd.TEGLIE_CHANNELS if b not in absent}
+    message = f"no image in band {', '.join(absent)}; needed: r, i, g, u, found: {found}"
+    with pytest.raises(sd.CutoutError, match=message):
+        sd.load_tensor(paths, ra=150.0, dec=2.0, size=10)
+
+
+def test_load_tensor_empty_path_counts_as_missing(fits_path):
+    paths = {b: fits_path for b in sd.TEGLIE_CHANNELS} | {"u": None}
+    with pytest.raises(sd.CutoutError, match="no image in band u"):
+        sd.load_tensor(paths, ra=150.0, dec=2.0, size=10)
 
 
 def test_load_tensor_rejects_wrong_channel_order(fits_path):
     with pytest.raises(ValueError):
         sd.load_tensor({b: fits_path for b in sd.WAVELENGTH_ORDER},
                        ra=150.0, dec=2.0, size=10, channels=sd.WAVELENGTH_ORDER)
+
+
+def _sky(fits_path, x, y):
+    _, wcs = sd.get_fits_and_wcs(fits_path)
+    ra, dec = wcs.all_pix2world(x, y, 0)
+    return float(ra), float(dec)
+
+
+@pytest.mark.parametrize("x,y,side", [(3, 50, "left"), (96, 50, "right"),
+                                      (50, 3, "bottom"), (50, 96, "top")])
+def test_object_near_the_edge_raises_and_says_why(fits_path, x, y, side):
+    ra, dec = _sky(fits_path, x, y)
+    with pytest.raises(sd.CutoutError, match=rf"3 px from the {side} edge of img.fits; "
+                                             r"a 11x11 cutout needs 5 px"):
+        sd.load_cutout(fits_path, ra, dec, size=11)
+
+
+def test_object_outside_the_image_raises_and_says_so(fits_path):
+    with pytest.raises(sd.CutoutError, match="lies outside img.fits"):
+        sd.load_cutout(fits_path, 150.2, 2.0, size=11)
+
+
+def test_just_enough_room_is_accepted(fits_path):
+    ra, dec = _sky(fits_path, 5, 50)
+    assert sd.load_cutout(fits_path, ra, dec, size=11).shape == (11, 11)
+
+
+def test_partial_mode_fills_with_nan(fits_path):
+    ra, dec = _sky(fits_path, 3, 50)
+    cut = sd.load_cutout(fits_path, ra, dec, size=11, mode="partial")
+    assert cut.shape == (11, 11)
+    assert np.isnan(cut[:, :2]).all() and not np.isnan(cut[:, 2:]).any()
+
+
+def test_load_tensor_passes_the_edge_error_on(fits_path):
+    ra, dec = _sky(fits_path, 3, 50)
+    with pytest.raises(sd.CutoutError):
+        sd.load_tensor({b: fits_path for b in sd.TEGLIE_CHANNELS}, ra, dec, size=11)
 
 
 # ── parquet ───────────────────────────────────────────────────────────────────
@@ -153,7 +196,7 @@ def test_describe_parquet_lists_columns(meta_parquet):
 
 def test_db_utils_work_on_sqlalchemy_2x():
     """The db extra no longer pins <2.0, so the helpers must run on 2.x."""
-    import sqlalchemy
+    sqlalchemy = pytest.importorskip("sqlalchemy")  # only with the db extra
     from sqlalchemy import create_engine
 
     import strongdetection_tools.db_utils.db_utils as du
@@ -172,23 +215,6 @@ def test_db_utils_work_on_sqlalchemy_2x():
     finally:
         du.get_engine = original
     assert int(sqlalchemy.__version__.split(".")[0]) >= 1
-
-
-# ── vizier ────────────────────────────────────────────────────────────────────
-
-@pytest.mark.network
-def test_vizier_table_df_returns_the_whole_table():
-    """71 rows, not the 50 astroquery would silently stop at."""
-    df = sd.vizier_table_df("J/A+A/688/A34/tablea1")
-    assert len(df) == 71
-
-
-@pytest.mark.network
-def test_vizier_strips_padded_char_columns():
-    """Tiles arrive as '  KIDS_0.0_-28.2'; unstripped they join to nothing."""
-    df = sd.vizier_table_df("J/A+A/688/A34/tablea1", columns="KiDSTile")
-    tiles = df["KiDSTile"].dropna()
-    assert len(tiles) and not any(t != t.strip() for t in tiles)
 
 
 def test_extra_hint_names_the_missing_module(monkeypatch):

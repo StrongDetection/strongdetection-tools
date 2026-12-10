@@ -6,7 +6,7 @@ lose objects, and they should be wrong in only one place.
 """
 from __future__ import annotations
 
-from .channels import TEGLIE_CHANNELS
+from .teglie.channels import TEGLIE_CHANNELS
 from .db_utils import query_df
 
 

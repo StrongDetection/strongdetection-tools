@@ -19,8 +19,6 @@ viz = ["matplotlib>=3.7"]
 loki = ["python-logging-loki>=0.3.1"]
 # SQL nad plikami Parquet (lokalnie i po s3://), bez serwera.
 parquet = ["duckdb>=1.0", "pandas>=2.0"]
-# ADQL do VizieR. pyvo, nie astroquery — to drugie ucina po cichu na 50 wierszach.
-vizier = ["pyvo>=1.5", "pandas>=2.0"]
 all = [
     "boto3>=1.34",
     "sqlalchemy>=1.4",
@@ -28,7 +26,6 @@ all = [
     "matplotlib>=3.7",
     "python-logging-loki>=0.3.1",
     "duckdb>=1.0",
-    "pyvo>=1.5",
 ]
 
 [project.urls]
@@ -43,6 +40,3 @@ packages = ["strongdetection_tools"]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
-
-[tool.pytest.ini_options]
-markers = ["network: hits an external service (VizieR TAP); deselect with -m 'not network'"]
