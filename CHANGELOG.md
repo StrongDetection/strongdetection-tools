@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+Added:
+- Subpackage `teglie` for everything specific to the TEGLIE models.
+- `teglie.normalize`: the TEGLIE model normalisation (clip and scale).
+- `teglie.to_teglie_order`, also applied by `teglie.normalize(channels=...)`: model
+  input always comes out in band order r, i, g, u.
+- `teglie` training augmentation: `expand_variants` (R, RF, RFT copies),
+  `random_shift_flip`, `add_gaussian_noise`, `apply_transform`.
+
+Changed:
+- `load_cutout` and `load_tensor` default to `mode="strict"` (was `"trim"`). An object
+  too close to the image edge, or off it, raises `CutoutError` saying why; before, it
+  came back as a smaller array or all NaN.
+- `load_tensor` raises `CutoutError` when a band has no image; before, that channel was
+  all NaN.
+- Module `strongdetection_tools.channels` moved to `strongdetection_tools.teglie.channels`.
+  `sd.TEGLIE_CHANNELS` and `sd.validate_channels` work as before.
+
 ## 0.7.0 - 2026-12-06
 
 Added:

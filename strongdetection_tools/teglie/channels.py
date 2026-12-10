@@ -16,6 +16,8 @@ against it.
 """
 from __future__ import annotations
 
+import numpy as np
+
 VALID_BANDS = frozenset({"u", "g", "r", "i"})
 
 #: Wavelength order, as KiDS documentation lists the filters. Kept only to make
@@ -50,3 +52,21 @@ def validate_channels(channels) -> tuple[str, ...]:
             f"channels {chans} not accepted; the only accepted order is {TEGLIE_CHANNELS}"
         )
     return chans
+
+
+def to_teglie_order(x, channels) -> np.ndarray:
+    """Reorder the last axis of `x` from `channels` to TEGLIE_CHANNELS.
+
+    `channels` says which band each position of the last axis holds now, e.g.
+    ("i", "r", "g", "u"). All four bands must be there, once each. Returns a new
+    array. Raises ValueError if the axis does not match.
+    """
+    chans = tuple(channels)
+    if sorted(chans) != sorted(TEGLIE_CHANNELS):
+        raise ValueError(f"channels must be the bands {TEGLIE_CHANNELS} in any order, got {chans}")
+    arr = np.asarray(x)
+    if arr.ndim == 0 or arr.shape[-1] != len(chans):
+        raise ValueError(
+            f"expected the bands {chans} on the last axis, got shape {arr.shape}"
+        )
+    return arr[..., [chans.index(band) for band in TEGLIE_CHANNELS]]

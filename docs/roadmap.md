@@ -4,8 +4,6 @@
 
 - `kids.py` queries the old `kids_multiband_catalogs` table and DR4 Kepler paths.
   It should take a data release (`dr4` / `dr5`).
-- `load_cutout` documents NaN filling, but its default `mode="trim"` returns a
-  smaller array at tile edges.
 - `get_fits_and_wcs` has a fixed cache size and does not strip SIP keywords.
 
 ## Modules for pipelines (planned)

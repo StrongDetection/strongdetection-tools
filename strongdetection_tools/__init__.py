@@ -17,14 +17,15 @@ _EXPORTS = {
     "get_fits_and_wcs": ("cutout", None),
     "make_cutout": ("cutout", None),
     "check_coord_inside_fits": ("cutout", None),
-    "TEGLIE_CHANNELS": ("channels", None),
-    "WAVELENGTH_ORDER": ("channels", None),
-    "VALID_BANDS": ("channels", None),
-    "validate_channels": ("channels", None),
+    "TEGLIE_CHANNELS": ("teglie.channels", None),
+    "WAVELENGTH_ORDER": ("teglie.channels", None),
+    "VALID_BANDS": ("teglie.channels", None),
+    "validate_channels": ("teglie.channels", None),
     "kids_cutout_to_rgb": ("rgb", None),
     "RGB_BANDS": ("rgb", None),
     "TEGLIE_RGB_SCALES": ("rgb", None),
     "overlay_heatmap": ("heatmap", None),
+    "CutoutError": ("tensors", None),
     "load_cutout": ("tensors", None),
     "load_tensor": ("tensors", None),
     "query_vizier_df": ("vizier", "vizier"),
@@ -50,10 +51,15 @@ _EXPORTS = {
     "get_logger": ("logging_config", None),
 }
 
-__all__ = list(_EXPORTS)
+# subpackages reachable as attributes: sd.teglie.normalize(...)
+_SUBPACKAGES = {"teglie"}
+
+__all__ = [*_EXPORTS, *sorted(_SUBPACKAGES)]
 
 
 def __getattr__(name):
+    if name in _SUBPACKAGES:
+        return import_module(f"{__name__}.{name}")
     try:
         module_name, extra = _EXPORTS[name]
     except KeyError:
@@ -78,4 +84,4 @@ def __getattr__(name):
 
 
 def __dir__():
-    return sorted(set(globals()) | set(_EXPORTS))
+    return sorted(set(globals()) | set(__all__))
